@@ -10,7 +10,8 @@ from .serializers import UsuarioRegistroSerializer, GrupoCrearSerializer, GastoC
 from decimal import Decimal
 from django.db import transaction
 from django.db.models import F, Q
-from .models import CuotaGasto
+from .models import CuotaGasto, Pago
+from django.db.models import Sum
 
 from .distribution import distribute
 
@@ -18,7 +19,10 @@ def deudas_visibles(usuario):
     return CuotaGasto.objects.filter(
         Q(usuario=usuario) | Q(gasto__pagador=usuario),
         gasto__grupo__integrantes__usuario=usuario, monto_original__gt=0,
-    ).exclude(usuario=F('gasto__pagador')).select_related('usuario', 'gasto__pagador', 'gasto__grupo')
+    ).exclude(usuario=F('gasto__pagador')).annotate(
+        confirmado=Sum('pagos__monto', filter=Q(pagos__estado='confirmado'), default=Decimal('0')),
+        reservado=Sum('pagos__monto', filter=Q(pagos__estado='pendiente'), default=Decimal('0')),
+    ).select_related('usuario', 'gasto__pagador', 'gasto__grupo')
 
 
 @api_view(['GET'])
@@ -40,11 +44,13 @@ def deudas(request, cuota_id=None):
 
     def representar(cuota):
         gasto = cuota.gasto
+        saldo = cuota.monto_original - cuota.confirmado
+        estado = 'saldada' if saldo == 0 else ('parcialmente_pagada' if cuota.confirmado else 'pendiente')
         return {'id': cuota.pk, 'grupo': gasto.grupo_id, 'nombre_grupo': gasto.grupo.nombre,
                 'gasto': gasto.pk, 'fecha_gasto': gasto.fecha_creacion,
                 'deudor': cuota.usuario.username, 'acreedor': gasto.pagador.username,
-                'monto_original': str(cuota.monto_original), 'saldo': str(cuota.monto_original),
-                'estado': 'pendiente'}
+                'monto_original': str(cuota.monto_original), 'saldo': format(saldo, '.2f'), 'disponible': format(saldo - cuota.reservado, '.2f'),
+                'estado': estado}
 
     if cuota_id is not None:
         cuota = cuotas.filter(pk=cuota_id).first()
@@ -139,6 +145,8 @@ def modificar_gasto(request, grupo_id):
     gasto = grupo.gastos.order_by('-fecha_creacion', '-id').first()
     if not gasto:
         return Response({'error': 'No hay gasto'}, status=404)
+    if Pago.objects.filter(cuota__gasto=gasto).exists():
+        return Response({'error': 'Este gasto ya tiene pagos registrados'}, status=409)
     gasto.monto_total = GastoCompartidoSerializer().fields['monto_total'].run_validation(request.data.get('monto_total'))
     gasto.save(update_fields=['monto_total'])
     if gasto.metodo_distribucion:
@@ -161,6 +169,8 @@ def distribuir_gasto(request, grupo_id):
     gasto = grupo.gastos.order_by('-fecha_creacion', '-id').first()
     if not gasto:
         return Response({'error': 'No hay gasto'}, status=404)
+    if Pago.objects.filter(cuota__gasto=gasto).exists():
+        return Response({'error': 'Este gasto ya tiene pagos registrados'}, status=409)
     distribute(grupo, gasto, request.data.get('metodo_distribucion'), request.data.get('porcentajes'))
     return Response({'mensaje': 'Distribucion aplicada'})
 
@@ -283,7 +293,7 @@ def eliminar_integrante(request, grupo_id):
         if usuario == grupo.jefe:
             return Response({"error": "No se puede eliminar al jefe del grupo"}, status=400)
 
-        if deudas_visibles(usuario).filter(gasto__grupo=grupo).exists():
+        if deudas_visibles(usuario).filter(gasto__grupo=grupo, confirmado__lt=F('monto_original')).exists():
             return Response({'error': 'Hay deudas pendientes'}, status=409)
         eliminado = IntegranteDeGrupo.objects.filter(grupo=grupo, usuario=usuario).delete()
         if eliminado[0] == 0:
@@ -324,7 +334,7 @@ def salir_de_grupo(request, grupo_id):
         if grupo.jefe == request.user:
             return Response({"error": "El jefe no puede salirse del grupo"}, status=400)
 
-        if deudas_visibles(request.user).filter(gasto__grupo=grupo).exists():
+        if deudas_visibles(request.user).filter(gasto__grupo=grupo, confirmado__lt=F('monto_original')).exists():
             return Response({'error': 'Hay deudas pendientes'}, status=409)
         eliminado = IntegranteDeGrupo.objects.filter(grupo=grupo, usuario=request.user).delete()
         if eliminado[0] == 0:
