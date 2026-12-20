@@ -2,8 +2,26 @@ from decimal import Decimal, InvalidOperation
 from rest_framework.exceptions import ValidationError
 
 
+from .models import CuotaGasto
+
+
+def repartir_centavos(total, pesos):
+    unidades = int(total * 100)
+    suma = sum(pesos)
+    bases = [int(unidades * p // suma) for p in pesos]
+    orden = sorted(range(len(pesos)), key=lambda i: unidades * pesos[i] % suma, reverse=True)
+    for i in orden[:unidades - sum(bases)]:
+        bases[i] += 1
+    return [Decimal(n).scaleb(-2) for n in bases]
+
+
 def distribute(group, expense, method, percentages=None):
     members = list(group.integrantes.select_related('usuario').order_by('id'))
+    if expense.pagador_id and expense.cuotas.exists():
+        participantes = set(expense.cuotas.values_list('usuario_id', flat=True))
+        members = [m for m in members if m.usuario_id in participantes]
+        if len(members) != len(participantes):
+            raise ValidationError('El reparto incluye participantes que ya salieron del grupo.')
     if not members:
         raise ValidationError('No hay integrantes.')
     if method == 'EQUITATIVO':
@@ -23,6 +41,17 @@ def distribute(group, expense, method, percentages=None):
             raise ValidationError('Los porcentajes deben estar entre 0 y 100 y sumar 100.')
     else:
         raise ValidationError('Método inválido.')
+    if expense.pagador_id:
+        montos = repartir_centavos(expense.monto_total, weights)
+        porcentajes = repartir_centavos(Decimal(100), weights)
+        for miembro, monto, porcentaje in zip(members, montos, porcentajes):
+            CuotaGasto.objects.update_or_create(gasto=expense, usuario=miembro.usuario,
+                defaults={'monto_original': monto, 'porcentaje': porcentaje})
+            miembro.monto_asignado, miembro.porcentaje = monto, porcentaje
+            miembro.save(update_fields=['monto_asignado', 'porcentaje'])
+        expense.metodo_distribucion = method
+        expense.save(update_fields=['metodo_distribucion'])
+        return
     total = sum(weights)
     assigned = Decimal('0')
     percentage_assigned = Decimal('0')

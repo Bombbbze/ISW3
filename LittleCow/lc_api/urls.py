@@ -3,7 +3,12 @@ from .views import RegistroUsuarioView, LoginView, crear_gasto
 from .views import perfil_usuario, grupos_del_usuario, crear_grupo, modificar_gasto, distribuir_gasto, detalle_grupo
 from .views import eliminar_integrante, eliminar_grupo, agregar_integrante, salir_de_grupo, reportar_integrante
 
+from .views import deudas
+
+
 urlpatterns = [
+    path('deudas/', deudas),
+    path('deudas/<int:cuota_id>/', deudas),
     path('crear-gasto/', crear_gasto, name='crear_gasto'),
     path('login/', LoginView.as_view(), name='login'),
     path('register/', RegistroUsuarioView.as_view(), name='register'),

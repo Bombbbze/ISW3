@@ -88,6 +88,7 @@ class IntegranteDeGrupo(models.Model):
 
 # === Gasto compartido ===
 class GastoCompartido(models.Model):
+    pagador = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.PROTECT, related_name='gastos_adelantados')
     DISTRIBUCION_CHOICES = [
         ('EQUITATIVO', 'Equitativo'),
         ('PROPORCIONAL', 'Proporcional al ingreso'),
@@ -102,6 +103,20 @@ class GastoCompartido(models.Model):
 
     def __str__(self):
         return f"Gasto de ${self.monto_total} en {self.grupo.nombre} ({self.get_metodo_distribucion_display()})"
+
+class CuotaGasto(models.Model):
+    gasto = models.ForeignKey(GastoCompartido, related_name='cuotas', on_delete=models.PROTECT)
+    usuario = models.ForeignKey(Usuario, on_delete=models.PROTECT)
+    monto_original = models.DecimalField(max_digits=10, decimal_places=2)
+    porcentaje = models.DecimalField(max_digits=5, decimal_places=2)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['gasto', 'usuario'], name='cuota_unica_por_gasto'),
+            models.CheckConstraint(condition=models.Q(monto_original__gte=0), name='cuota_no_negativa'),
+            models.CheckConstraint(condition=models.Q(porcentaje__range=(0, 100)), name='cuota_porcentaje_valido'),
+        ]
+
 
 # === Reporte entre integrantes ===
 class Reporte(models.Model):

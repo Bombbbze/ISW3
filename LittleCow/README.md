@@ -44,3 +44,14 @@ docker compose exec api python manage.py test lc_api
 Django aplica las migraciones existentes de lc_api y las dependencias de autenticación, sesiones y administración. El servidor de desarrollo publica la API en http://127.0.0.1:8000/api/. Para Android, conecta el dispositivo o emulador con depuración USB, ejecuta `adb reverse tcp:8000 tcp:8000` y luego `flutter run` desde appflutter. Así la dirección local que ya usa Flutter llega al puerto del equipo.
 
 Para detener los servicios, ejecuta `docker compose stop`. Para reanudarlos, usa `docker compose start`. PostgreSQL utiliza el volumen littlecow-etapa3_datos. Conserva el volumen y el archivo .env entre ejecuciones.
+
+
+## Etapa 4 — Consulta de deudas
+
+El jefe puede enviar el identificador de un integrante en el campo opcional `pagador` de POST `/api/crear-gasto/`. Con pagador explícito, Django conserva una cuota por participante y gasto. Las cuotas en cero y la participación del pagador no generan cobro. Los clientes anteriores pueden seguir omitiendo el pagador. El servidor no atribuye deudas a gastos sin ese dato.
+
+Con autenticación por token, GET `/api/deudas/?posicion=acreedor&grupo=1` muestra las cuentas por cobrar propias de ese grupo. Usa `posicion=deudor` para cuentas por pagar. Ambos filtros son opcionales. GET `/api/deudas/<id>/` devuelve el detalle a cualquiera de las dos partes que pertenezca al grupo. Los importes tienen dos decimales. En esta etapa el saldo coincide con el monto original y el estado es pendiente.
+
+La migración aditiva 0003 preserva los registros anteriores. Un nuevo reparto conserva los centavos asignando los restos mayores primero, con desempate por orden de membresía. Las altas posteriores de integrantes no cambian cuotas existentes. Las salidas con deudas y la eliminación de grupos con cuotas devuelven HTTP 409.
+
+Desde la raíz de la copia, ejecuta `docker compose exec api python manage.py test lc_api` para comprobar el flujo legado y las pruebas de origen, acceso, conservación y redondeo de cuotas.
