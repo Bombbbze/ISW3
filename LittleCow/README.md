@@ -23,3 +23,24 @@ Prueba del flujo del backend (usa una base temporal):
 ```powershell
 .\.venv\Scripts\python.exe manage.py test lc_api --settings=LittlecowApi.settings_local
 ```
+
+
+## Entorno Docker de desarrollo
+
+Desde la raíz de esta copia, configura `.env` tomando `.env.example` como referencia. Usa dos valores aleatorios privados distintos. La copia local preparada ya incluye ese archivo excluido de Git.
+
+```powershell
+docker compose config --quiet
+docker compose build
+docker compose up -d --wait db
+docker compose run --rm api python manage.py migrate --noinput
+docker compose up -d --wait api
+docker compose ps
+docker compose logs --tail 50 api db
+docker compose exec api python manage.py showmigrations lc_api
+docker compose exec api python manage.py test lc_api
+```
+
+Django aplica las migraciones existentes de lc_api y las dependencias de autenticación, sesiones y administración. El servidor de desarrollo publica la API en http://127.0.0.1:8000/api/. Para Android, conecta el dispositivo o emulador con depuración USB, ejecuta `adb reverse tcp:8000 tcp:8000` y luego `flutter run` desde appflutter. Así la dirección local que ya usa Flutter llega al puerto del equipo.
+
+Para detener los servicios, ejecuta `docker compose stop`. Para reanudarlos, usa `docker compose start`. PostgreSQL utiliza el volumen littlecow-etapa3_datos. Conserva el volumen y el archivo .env entre ejecuciones.
