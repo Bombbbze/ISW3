@@ -1,5 +1,6 @@
 import 'package:appflutter/services/auth_service.dart';
 import 'package:flutter/material.dart';
+import 'deudas_screen.dart';
 import '../little_cow_theme.dart';
 import '../services/user_service.dart';
 import 'create_group_screen.dart';
@@ -105,6 +106,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: const TextStyle(color: Color(0xFFCEE6D6)),
                   ),
                 ],
+              ),
+            ),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+              label: const Text('Mis deudas'),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DeudasScreen(
+                    usuario: _usuario!['username'],
+                    grupos: _grupos,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 28),
