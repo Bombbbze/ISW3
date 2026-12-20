@@ -127,3 +127,38 @@ class Reporte(models.Model):
 
     def __str__(self):
         return f"Reporte a {self.integrante_reportado.usuario.username} por {self.reportador.usuario.username}"
+
+
+class Pago(models.Model):
+    cuota = models.ForeignKey(CuotaGasto, related_name='pagos', on_delete=models.PROTECT)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    estado = models.CharField(max_length=12, default='pendiente')
+    registrado_en = models.DateTimeField(auto_now_add=True)
+    resuelto_en = models.DateTimeField(null=True)
+    observaciones = models.TextField(blank=True)
+    motivo_rechazo = models.TextField(blank=True)
+    comprobante = models.BinaryField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(monto__gt=0), name='pago_positivo'),
+            models.CheckConstraint(condition=(
+                models.Q(estado='pendiente', resuelto_en__isnull=True, motivo_rechazo='') |
+                models.Q(estado='confirmado', resuelto_en__isnull=False, motivo_rechazo='') |
+                (models.Q(estado='rechazado', resuelto_en__isnull=False) & ~models.Q(motivo_rechazo=''))
+            ), name='pago_resolucion_valida'),
+        ]
+
+
+class EventoFinanciero(models.Model):
+    pago = models.ForeignKey(Pago, related_name='eventos', on_delete=models.PROTECT)
+    actor = models.ForeignKey(Usuario, on_delete=models.PROTECT)
+    tipo = models.CharField(max_length=12)
+    ocurrido_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['pago', 'tipo'], name='evento_pago_unico'),
+            models.UniqueConstraint(fields=['pago'], condition=models.Q(tipo__in=['confirmado', 'rechazado']),
+                                    name='una_resolucion_por_pago'),
+        ]

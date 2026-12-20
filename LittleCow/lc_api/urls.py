@@ -5,8 +5,12 @@ from .views import eliminar_integrante, eliminar_grupo, agregar_integrante, sali
 
 from .views import deudas
 
+from . import pagos
 
 urlpatterns = [
+    path('deudas/<int:cuota_id>/pagos/', pagos.movimientos),
+    path('pagos/<int:pago_id>/comprobante/', pagos.comprobante),
+    path('pagos/<int:pago_id>/<str:accion>/', pagos.resolver),
     path('deudas/', deudas),
     path('deudas/<int:cuota_id>/', deudas),
     path('crear-gasto/', crear_gasto, name='crear_gasto'),

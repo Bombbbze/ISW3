@@ -55,3 +55,14 @@ Con autenticación por token, GET `/api/deudas/?posicion=acreedor&grupo=1` muest
 La migración aditiva 0003 preserva los registros anteriores. Un nuevo reparto conserva los centavos asignando los restos mayores primero, con desempate por orden de membresía. Las altas posteriores de integrantes no cambian cuotas existentes. Las salidas con deudas y la eliminación de grupos con cuotas devuelven HTTP 409.
 
 Desde la raíz de la copia, ejecuta `docker compose exec api python manage.py test lc_api` para comprobar el flujo legado y las pruebas de origen, acceso, conservación y redondeo de cuotas.
+
+
+## Etapa 5 — Pagos
+
+Todas las rutas requieren token. El deudor registra un pago total o parcial mediante POST /api/deudas/<id>/pagos/ con monto positivo, observaciones opcionales y, en multipart, un archivo comprobante opcional de hasta 1 MiB. El archivo se guarda en PostgreSQL para incluirlo en las transacciones y respaldos. GET sobre la misma ruta devuelve los pagos con sus eventos, actores y fechas. Las partes con acceso a la deuda pueden descargar el archivo con GET /api/pagos/<id>/comprobante/.
+
+Solo el acreedor puede enviar POST /api/pagos/<id>/confirmar/ o POST /api/pagos/<id>/rechazar/. El rechazo exige motivo_rechazo. La creación responde 201 y la resolución 200. Un exceso de monto, una resolución repetida o una edición del reparto después del primer pago devuelve 409.
+
+Las consultas de deudas devuelven saldo, disponible y estado. El saldo resta los confirmados; el disponible descuenta además los pendientes. Un rechazo libera la reserva. Los estados de deuda son pendiente, parcialmente_pagada y saldada. Cada operación bloquea primero el grupo para coordinarse con las ediciones y salidas, después la cuota para recalcular importes. El evento y el cambio se confirman en la misma transacción. El sistema registra acuerdos entre usuarios y no mueve dinero.
+
+Para reproducir las pruebas, ejecutar docker compose exec api python manage.py test lc_api desde la raíz de la copia. La prueba concurrente abre conexiones independientes a PostgreSQL para intentar registrar dos pagos y confirmar dos veces el mismo.
