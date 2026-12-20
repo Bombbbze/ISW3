@@ -1,0 +1,10 @@
+*
+!manage.py
+!requirements.txt
+!lc_api/
+!lc_api/**
+!LittlecowApi/
+!LittlecowApi/**
+LittlecowApi/settings_local.py
+**/__pycache__/
+**/*.pyc

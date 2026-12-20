@@ -1,0 +1,33 @@
+name: littlecow-etapa3
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: littlecow
+      POSTGRES_USER: littlecow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura .env}
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "littlecow", "-d", "littlecow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: ./LittleCow
+    environment:
+      DJANGO_SETTINGS_MODULE: LittlecowApi.settings_docker
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Configura .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/admin/login/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+volumes:
+  datos:
