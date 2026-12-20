@@ -9,7 +9,50 @@ from .models import Usuario, IntegranteDeGrupo, Grupo, GastoCompartido
 from .serializers import UsuarioRegistroSerializer, GrupoCrearSerializer, GastoCompartidoSerializer, ReporteSerializer
 from decimal import Decimal
 from django.db import transaction
+from django.db.models import F, Q
+from .models import CuotaGasto
+
 from .distribution import distribute
+
+def deudas_visibles(usuario):
+    return CuotaGasto.objects.filter(
+        Q(usuario=usuario) | Q(gasto__pagador=usuario),
+        gasto__grupo__integrantes__usuario=usuario, monto_original__gt=0,
+    ).exclude(usuario=F('gasto__pagador')).select_related('usuario', 'gasto__pagador', 'gasto__grupo')
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def deudas(request, cuota_id=None):
+    cuotas = deudas_visibles(request.user)
+    grupo = request.query_params.get('grupo')
+    if grupo is not None:
+        if not grupo.isascii() or not grupo.isdecimal() or len(grupo) > 19:
+            return Response({'error': 'Grupo inválido'}, status=400)
+        cuotas = cuotas.filter(gasto__grupo_id=int(grupo))
+    posicion = request.query_params.get('posicion')
+    if posicion == 'deudor':
+        cuotas = cuotas.filter(usuario=request.user)
+    elif posicion == 'acreedor':
+        cuotas = cuotas.filter(gasto__pagador=request.user)
+    elif posicion is not None:
+        return Response({'error': 'Posición inválida'}, status=400)
+
+    def representar(cuota):
+        gasto = cuota.gasto
+        return {'id': cuota.pk, 'grupo': gasto.grupo_id, 'nombre_grupo': gasto.grupo.nombre,
+                'gasto': gasto.pk, 'fecha_gasto': gasto.fecha_creacion,
+                'deudor': cuota.usuario.username, 'acreedor': gasto.pagador.username,
+                'monto_original': str(cuota.monto_original), 'saldo': str(cuota.monto_original),
+                'estado': 'pendiente'}
+
+    if cuota_id is not None:
+        cuota = cuotas.filter(pk=cuota_id).first()
+        if cuota is None:
+            return Response({'error': 'Deuda no encontrada'}, status=404)
+        return Response(representar(cuota))
+    return Response([representar(c) for c in cuotas.order_by('pk')])
+
 
 # === Métodos del modelo ===
 class LoginView(APIView):
@@ -88,7 +131,7 @@ def crear_grupo(request):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def modificar_gasto(request, grupo_id):
-    grupo = Grupo.objects.filter(id=grupo_id).first()
+    grupo = Grupo.objects.select_for_update().filter(id=grupo_id).first()
     if not grupo:
         return Response({'error': 'Grupo no encontrado'}, status=404)
     if grupo.jefe != request.user:
@@ -100,6 +143,8 @@ def modificar_gasto(request, grupo_id):
     gasto.save(update_fields=['monto_total'])
     if gasto.metodo_distribucion:
         percentages = {i.usuario.username: str(i.porcentaje) for i in grupo.integrantes.select_related('usuario')}
+        if gasto.pagador_id:
+            percentages = dict(gasto.cuotas.values_list('usuario__username', 'porcentaje'))
         distribute(grupo, gasto, gasto.metodo_distribucion, percentages)
     return Response({'mensaje': 'Gasto actualizado'})
 
@@ -108,7 +153,7 @@ def modificar_gasto(request, grupo_id):
 @permission_classes([IsAuthenticated])
 @transaction.atomic
 def distribuir_gasto(request, grupo_id):
-    grupo = Grupo.objects.filter(id=grupo_id).first()
+    grupo = Grupo.objects.select_for_update().filter(id=grupo_id).first()
     if not grupo:
         return Response({'error': 'Grupo no encontrado'}, status=404)
     if grupo.jefe != request.user:
@@ -127,9 +172,11 @@ def crear_gasto(request):
     serializer = GastoCompartidoSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data
-    grupo = data['grupo']
+    grupo = Grupo.objects.select_for_update().get(pk=data['grupo'].pk)
     if grupo.jefe != request.user:
         return Response({'error': 'Solo el jefe puede crear gastos'}, status=403)
+    if data.get('pagador') and not grupo.integrantes.filter(usuario=data['pagador']).exists():
+        return Response({'error': 'El pagador debe pertenecer al grupo'}, status=400)
     percentages = data.pop('porcentajes', None)
     gasto = GastoCompartido.objects.create(creado_por=request.user, **data)
     distribute(grupo, gasto, gasto.metodo_distribucion, percentages)
@@ -183,7 +230,7 @@ def detalle_grupo(request, grupo_id):
 @transaction.atomic
 def agregar_integrante(request, grupo_id):
     try:
-        grupo = Grupo.objects.get(id=grupo_id)
+        grupo = Grupo.objects.select_for_update().get(id=grupo_id)
         if grupo.jefe != request.user:
             return Response({"error": "Solo el jefe puede agregar integrantes"}, status=403)
 
@@ -207,7 +254,7 @@ def agregar_integrante(request, grupo_id):
             return Response({"error": "Ya es integrante"}, status=400)
 
         gasto = grupo.gastos.order_by('-fecha_creacion').first()
-        if gasto and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
+        if gasto and not gasto.pagador_id and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
             distribute(grupo, gasto, gasto.metodo_distribucion)
 
         return Response({"mensaje": f"{username} añadido correctamente"}, status=201)
@@ -221,7 +268,7 @@ def agregar_integrante(request, grupo_id):
 @transaction.atomic
 def eliminar_integrante(request, grupo_id):
     try:
-        grupo = Grupo.objects.get(id=grupo_id)
+        grupo = Grupo.objects.select_for_update().get(id=grupo_id)
         if grupo.jefe != request.user:
             return Response({"error": "Solo el jefe puede eliminar integrantes"}, status=403)
 
@@ -236,12 +283,14 @@ def eliminar_integrante(request, grupo_id):
         if usuario == grupo.jefe:
             return Response({"error": "No se puede eliminar al jefe del grupo"}, status=400)
 
+        if deudas_visibles(usuario).filter(gasto__grupo=grupo).exists():
+            return Response({'error': 'Hay deudas pendientes'}, status=409)
         eliminado = IntegranteDeGrupo.objects.filter(grupo=grupo, usuario=usuario).delete()
         if eliminado[0] == 0:
             return Response({"error": "Ese usuario no es integrante"}, status=404)
 
         gasto = grupo.gastos.order_by('-fecha_creacion').first()
-        if gasto and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
+        if gasto and not gasto.pagador_id and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
             distribute(grupo, gasto, gasto.metodo_distribucion)
 
         return Response({"mensaje": f"{username} eliminado del grupo"}, status=200)
@@ -251,12 +300,15 @@ def eliminar_integrante(request, grupo_id):
 
 @api_view(['DELETE'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def eliminar_grupo(request, grupo_id):
     try:
-        grupo = Grupo.objects.get(id=grupo_id)
+        grupo = Grupo.objects.select_for_update().get(id=grupo_id)
         if grupo.jefe != request.user:
             return Response({"error": "Solo el jefe puede eliminar el grupo"}, status=403)
 
+        if CuotaGasto.objects.filter(gasto__grupo=grupo).exists():
+            return Response({'error': 'El grupo conserva un historial de cuotas'}, status=409)
         grupo.delete()
         return Response({"mensaje": "Grupo eliminado correctamente"}, status=200)
 
@@ -268,16 +320,18 @@ def eliminar_grupo(request, grupo_id):
 @transaction.atomic
 def salir_de_grupo(request, grupo_id):
     try:
-        grupo = Grupo.objects.get(id=grupo_id)
+        grupo = Grupo.objects.select_for_update().get(id=grupo_id)
         if grupo.jefe == request.user:
             return Response({"error": "El jefe no puede salirse del grupo"}, status=400)
 
+        if deudas_visibles(request.user).filter(gasto__grupo=grupo).exists():
+            return Response({'error': 'Hay deudas pendientes'}, status=409)
         eliminado = IntegranteDeGrupo.objects.filter(grupo=grupo, usuario=request.user).delete()
         if eliminado[0] == 0:
             return Response({"error": "No perteneces a este grupo"}, status=404)
 
         gasto = grupo.gastos.order_by('-fecha_creacion').first()
-        if gasto and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
+        if gasto and not gasto.pagador_id and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
             distribute(grupo, gasto, gasto.metodo_distribucion)
 
         return Response({"mensaje": "Has salido del grupo"}, status=200)

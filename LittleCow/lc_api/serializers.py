@@ -96,7 +96,7 @@ class GastoCompartidoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GastoCompartido
-        fields = ['monto_total', 'metodo_distribucion', 'grupo', 'porcentajes']
+        fields = ['monto_total', 'metodo_distribucion', 'grupo', 'porcentajes', 'pagador']
 
     def validate(self, data):
         metodo = data.get('metodo_distribucion')
