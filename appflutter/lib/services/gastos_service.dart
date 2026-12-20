@@ -1,23 +1,23 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'api_service.dart';
 
 class GastosService {
-
   static Future<bool> distribuirGasto({
     required int grupoId,
     required String metodo, // 'EQUITATIVO' o 'PERSONALIZADO'
     Map<String, double>? porcentajes,
-    }) async {
-    final url = Uri.parse("${ApiService.baseUrl}/grupos/$grupoId/distribuir-gasto/");
+  }) async {
+    final url = Uri.parse(
+      "${ApiService.baseUrl}/grupos/$grupoId/distribuir-gasto/",
+    );
     if (ApiService.token == null) return false;
 
-    final Map<String, dynamic> body = {
-    "metodo_distribucion": metodo,
-    };
+    final Map<String, dynamic> body = {"metodo_distribucion": metodo};
 
     if (metodo == "PERSONALIZADO" && porcentajes != null) {
-    body["porcentajes"] = Map<String, dynamic>.from(porcentajes);
+      body["porcentajes"] = Map<String, dynamic>.from(porcentajes);
     }
 
     try {
@@ -30,20 +30,22 @@ class GastosService {
         body: jsonEncode(body),
       );
 
-      print("Distribuir gasto response: ${response.statusCode} - ${response.body}");
-
       return response.statusCode == 200;
     } catch (e) {
-      print("Error al distribuir gasto: $e");
+      if (kDebugMode) {
+        debugPrint("Error al distribuir gasto: $e");
+      }
       return false;
     }
-  }  
+  }
 
   static Future<bool> modificarGasto({
     required int grupoId,
     required double montoNuevo,
   }) async {
-    final url = Uri.parse("${ApiService.baseUrl}/grupos/$grupoId/modificar-gasto/");
+    final url = Uri.parse(
+      "${ApiService.baseUrl}/grupos/$grupoId/modificar-gasto/",
+    );
     if (ApiService.token == null) return false;
 
     try {
@@ -56,11 +58,11 @@ class GastosService {
         body: jsonEncode({"monto_total": montoNuevo}),
       );
 
-      print("Modificar gasto response: ${response.statusCode} - ${response.body}");
-
       return response.statusCode == 200;
     } catch (e) {
-      print("Error al modificar gasto: $e");
+      if (kDebugMode) {
+        debugPrint("Error al modificar gasto: $e");
+      }
       return false;
     }
   }
@@ -94,12 +96,12 @@ class GastosService {
         body: jsonEncode(body),
       );
 
-      print("Respuesta gasto: ${response.statusCode} - ${response.body}");
-
       return response.statusCode == 201;
     } catch (e) {
-      print("Error al crear gasto: $e");
+      if (kDebugMode) {
+        debugPrint("Error al crear gasto: $e");
+      }
       return false;
     }
-  }  
+  }
 }

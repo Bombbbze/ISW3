@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 from django.contrib.auth import authenticate
 from rest_framework.authtoken.models import Token
 from .models import Usuario, Grupo, GastoCompartido, Reporte, IntegranteDeGrupo
@@ -25,6 +26,8 @@ class LoginSerializer(serializers.Serializer):
 # === Registro ===
 class UsuarioRegistroSerializer(serializers.ModelSerializer):
     username = serializers.CharField(
+        max_length=150,
+        validators=[UniqueValidator(queryset=Usuario.objects.all())],
         required=True,
         error_messages={
             "requiered": "El nombre de usuario es obligatorio.",
@@ -34,6 +37,8 @@ class UsuarioRegistroSerializer(serializers.ModelSerializer):
     )
     
     correo = serializers.EmailField(
+        max_length=150,
+        validators=[UniqueValidator(queryset=Usuario.objects.all())],
         required=True,
         error_messages={
             "required": "El correo es obligatorio.",
@@ -51,6 +56,7 @@ class UsuarioRegistroSerializer(serializers.ModelSerializer):
     )
 
     password = serializers.CharField(
+        write_only=True,
         required=True,
         error_messages={
             "required": "La contraseña es obligatoria.",
@@ -62,6 +68,9 @@ class UsuarioRegistroSerializer(serializers.ModelSerializer):
         model = Usuario
         fields = ['username', 'password', 'correo', 'sexo']
         extra_kwargs = {'password': {'write_only': True}}
+
+    def create(self, validated_data):
+        return Usuario.objects.create_user(**validated_data)
 
 # === Crear grupo ===
 class GrupoCrearSerializer(serializers.Serializer):

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../little_cow_theme.dart';
 import '../services/group_service.dart';
 import 'home_screen.dart';
 
@@ -24,6 +25,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     }
 
     final grupoId = await GroupService.crearGrupo(nombre, ingreso);
+    if (!mounted) return;
     if (grupoId != null) {
       setState(() {
         _mensaje = null; // Limpia mensaje si todo va bien
@@ -35,7 +37,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         MaterialPageRoute(builder: (_) => const HomeScreen()),
         (route) => false,
       );
-
     } else {
       setState(() {
         _mensaje = "Error al crear grupo";
@@ -47,35 +48,44 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Crear Grupo")),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            TextField(
-              controller: _nombreController,
-              decoration: const InputDecoration(labelText: "Nombre del grupo"),
-            ),
-            TextField(
-              controller: _ingresoController,
-              decoration: const InputDecoration(labelText: "Tu ingreso personal"),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _crearGrupo,
-              child: const Text("Crear"),
-            ),
-            if (_mensaje != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: Text(
-                  _mensaje!,
-                  style: TextStyle(
-                    color: _mensaje == "Grupo creado con éxito" ? Colors.green : Colors.red,
+      body: PageContent(
+        maxWidth: 540,
+        child: FormPanel(
+          child: Column(
+            spacing: 12,
+            children: [
+              TextField(
+                controller: _nombreController,
+                decoration: const InputDecoration(
+                  labelText: "Nombre del grupo",
+                ),
+              ),
+              TextField(
+                controller: _ingresoController,
+                decoration: const InputDecoration(
+                  labelText: "Tu ingreso personal",
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _crearGrupo,
+                child: const Text("Crear"),
+              ),
+              if (_mensaje != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 20),
+                  child: Text(
+                    _mensaje!,
+                    style: TextStyle(
+                      color: _mensaje == "Grupo creado con éxito"
+                          ? Colors.green
+                          : Colors.red,
+                    ),
                   ),
                 ),
-              )
-          ],
+            ],
+          ),
         ),
       ),
     );

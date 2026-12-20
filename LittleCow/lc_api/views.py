@@ -8,6 +8,8 @@ from django.contrib.auth import authenticate
 from .models import Usuario, IntegranteDeGrupo, Grupo, GastoCompartido
 from .serializers import UsuarioRegistroSerializer, GrupoCrearSerializer, GastoCompartidoSerializer, ReporteSerializer
 from decimal import Decimal
+from django.db import transaction
+from .distribution import distribute
 
 # === Métodos del modelo ===
 class LoginView(APIView):
@@ -53,6 +55,7 @@ def grupos_del_usuario(request):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def crear_grupo(request):
     serializer = GrupoCrearSerializer(data=request.data)
     if serializer.is_valid():
@@ -83,82 +86,55 @@ def crear_grupo(request):
 
 @api_view(['PATCH'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def modificar_gasto(request, grupo_id):
-    try:
-        grupo = Grupo.objects.get(id=grupo_id)
-        gasto = GastoCompartido.objects.filter(grupo=grupo).order_by('-fecha_creacion').first()
+    grupo = Grupo.objects.filter(id=grupo_id).first()
+    if not grupo:
+        return Response({'error': 'Grupo no encontrado'}, status=404)
+    if grupo.jefe != request.user:
+        return Response({'error': 'Solo el jefe puede modificar gastos'}, status=403)
+    gasto = grupo.gastos.order_by('-fecha_creacion', '-id').first()
+    if not gasto:
+        return Response({'error': 'No hay gasto'}, status=404)
+    gasto.monto_total = GastoCompartidoSerializer().fields['monto_total'].run_validation(request.data.get('monto_total'))
+    gasto.save(update_fields=['monto_total'])
+    if gasto.metodo_distribucion:
+        percentages = {i.usuario.username: str(i.porcentaje) for i in grupo.integrantes.select_related('usuario')}
+        distribute(grupo, gasto, gasto.metodo_distribucion, percentages)
+    return Response({'mensaje': 'Gasto actualizado'})
 
-        if not gasto:
-            return Response({"error": "No hay gasto para modificar"}, status=404)
 
-        monto_nuevo = request.data.get('monto_total')
-        if monto_nuevo is None:
-            return Response({"error": "Se requiere monto_total"}, status=400)
-
-        gasto.monto_total = Decimal(str(monto_nuevo))
-        gasto.save()
-
-        # Actualizar montos asignados según porcentaje y nuevo monto
-        integrantes = grupo.integrantes.all()
-        for integrante in integrantes:
-            # Calcular nuevo monto asignado proporcional al porcentaje previo
-            nuevo_monto = (gasto.monto_total * Decimal(str(integrante.porcentaje))) / Decimal('100')
-            integrante.monto_asignado = nuevo_monto.quantize(Decimal('0.01'))
-            integrante.save()
-
-        return Response({"mensaje": "Gasto modificado y montos asignados actualizados"}, status=200)
-    except Grupo.DoesNotExist:
-        return Response({"error": "Grupo no encontrado"}, status=404)
-    
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def distribuir_gasto(request, grupo_id):
-    try:
-        grupo = Grupo.objects.get(id=grupo_id)
-        gasto = GastoCompartido.objects.filter(grupo=grupo).order_by('-fecha_creacion').first()
+    grupo = Grupo.objects.filter(id=grupo_id).first()
+    if not grupo:
+        return Response({'error': 'Grupo no encontrado'}, status=404)
+    if grupo.jefe != request.user:
+        return Response({'error': 'Solo el jefe puede distribuir gastos'}, status=403)
+    gasto = grupo.gastos.order_by('-fecha_creacion', '-id').first()
+    if not gasto:
+        return Response({'error': 'No hay gasto'}, status=404)
+    distribute(grupo, gasto, request.data.get('metodo_distribucion'), request.data.get('porcentajes'))
+    return Response({'mensaje': 'Distribucion aplicada'})
 
-        if not gasto:
-            return Response({"error": "No hay gasto para distribuir"}, status=404)
 
-        metodo = request.data.get("metodo_distribucion")
-        monto_total = gasto.monto_total
-        integrantes = grupo.integrantes.all()
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+@transaction.atomic
+def crear_gasto(request):
+    serializer = GastoCompartidoSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+    grupo = data['grupo']
+    if grupo.jefe != request.user:
+        return Response({'error': 'Solo el jefe puede crear gastos'}, status=403)
+    percentages = data.pop('porcentajes', None)
+    gasto = GastoCompartido.objects.create(creado_por=request.user, **data)
+    distribute(grupo, gasto, gasto.metodo_distribucion, percentages)
+    return Response({'id': gasto.id}, status=201)
 
-        if metodo == "EQUITATIVO":
-            cantidad = integrantes.count()
-            if cantidad == 0:
-                return Response({"error": "No hay integrantes"}, status=400)
-            porcentaje_individual = 100 / cantidad
-            monto_individual = monto_total / cantidad
-            for i in integrantes:
-                i.porcentaje = porcentaje_individual
-                i.monto_asignado = monto_individual
-                i.save()
-
-        elif metodo == "PERSONALIZADO":
-            porcentajes = request.data.get("porcentajes")
-            if not porcentajes:
-                return Response({"error": "Faltan porcentajes"}, status=400)
-
-            total = sum(float(p) for p in porcentajes.values())
-            if abs(total - 100) > 0.01:
-                return Response({"error": "La suma debe ser 100%"}, status=400)
-
-            for i in integrantes:
-                p = Decimal(str(porcentajes.get(i.usuario.username, 0)))
-                i.porcentaje = p
-                i.monto_asignado = (monto_total * p) / Decimal('100')
-                i.save()
-        else:
-            return Response({"error": "Método inválido"}, status=400)
-
-        gasto.metodo_distribucion = metodo
-        gasto.save()
-
-        return Response({"mensaje": "Distribución aplicada"}, status=200)
-
-    except Grupo.DoesNotExist:
-        return Response({"error": "Grupo no encontrado"}, status=404)
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
@@ -204,6 +180,7 @@ def detalle_grupo(request, grupo_id):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def agregar_integrante(request, grupo_id):
     try:
         grupo = Grupo.objects.get(id=grupo_id)
@@ -211,7 +188,7 @@ def agregar_integrante(request, grupo_id):
             return Response({"error": "Solo el jefe puede agregar integrantes"}, status=403)
 
         username = request.data.get('username')
-        ingreso = request.data.get('ingreso_personal')
+        ingreso = GrupoCrearSerializer().fields['ingreso_personal'].run_validation(request.data.get('ingreso_personal'))
 
         if not username or ingreso is None:
             return Response({"error": "Datos incompletos"}, status=400)
@@ -229,16 +206,9 @@ def agregar_integrante(request, grupo_id):
         if not creado:
             return Response({"error": "Ya es integrante"}, status=400)
 
-        # Verificar si el grupo tiene un gasto EQUITATIVO
         gasto = grupo.gastos.order_by('-fecha_creacion').first()
-        if gasto and gasto.metodo_distribucion == "EQUITATIVO":
-            integrantes = grupo.integrantes.all()
-            total = integrantes.count()
-            if total > 0:
-                nuevo_porcentaje = 100 / total
-                for i in integrantes:
-                    i.porcentaje = nuevo_porcentaje
-                    i.save()
+        if gasto and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
+            distribute(grupo, gasto, gasto.metodo_distribucion)
 
         return Response({"mensaje": f"{username} añadido correctamente"}, status=201)
 
@@ -248,6 +218,7 @@ def agregar_integrante(request, grupo_id):
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def eliminar_integrante(request, grupo_id):
     try:
         grupo = Grupo.objects.get(id=grupo_id)
@@ -269,16 +240,9 @@ def eliminar_integrante(request, grupo_id):
         if eliminado[0] == 0:
             return Response({"error": "Ese usuario no es integrante"}, status=404)
 
-        # Recalcular porcentaje si es EQUITATIVO
         gasto = grupo.gastos.order_by('-fecha_creacion').first()
-        if gasto and gasto.metodo_distribucion == "EQUITATIVO":
-            integrantes = grupo.integrantes.all()
-            total = integrantes.count()
-            if total > 0:
-                nuevo_porcentaje = 100 / total
-                for i in integrantes:
-                    i.porcentaje = nuevo_porcentaje
-                    i.save()
+        if gasto and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
+            distribute(grupo, gasto, gasto.metodo_distribucion)
 
         return Response({"mensaje": f"{username} eliminado del grupo"}, status=200)
 
@@ -301,6 +265,7 @@ def eliminar_grupo(request, grupo_id):
     
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def salir_de_grupo(request, grupo_id):
     try:
         grupo = Grupo.objects.get(id=grupo_id)
@@ -311,16 +276,9 @@ def salir_de_grupo(request, grupo_id):
         if eliminado[0] == 0:
             return Response({"error": "No perteneces a este grupo"}, status=404)
 
-        # Ajustar porcentajes si el último gasto era EQUITATIVO
         gasto = grupo.gastos.order_by('-fecha_creacion').first()
-        if gasto and gasto.metodo_distribucion == "EQUITATIVO":
-            integrantes = grupo.integrantes.all()
-            total = integrantes.count()
-            if total > 0:
-                nuevo_porcentaje = 100 / total
-                for i in integrantes:
-                    i.porcentaje = nuevo_porcentaje
-                    i.save()
+        if gasto and gasto.metodo_distribucion in ('EQUITATIVO', 'PROPORCIONAL'):
+            distribute(grupo, gasto, gasto.metodo_distribucion)
 
         return Response({"mensaje": "Has salido del grupo"}, status=200)
 

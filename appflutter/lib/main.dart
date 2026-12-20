@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'little_cow_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/api_service.dart';
@@ -15,12 +16,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initialRoute =
-        ApiService.token != null ? const HomeScreen() : const LoginScreen();
+    final initialRoute = ApiService.token != null
+        ? const HomeScreen()
+        : const LoginScreen();
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'LittleCow (beta)',
+      title: 'LittleCow',
+      theme: littleCowTheme(),
       home: initialRoute,
     );
   }
