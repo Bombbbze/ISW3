@@ -77,3 +77,14 @@ Desde el detalle de un grupo, el jefe puede usar Crear gasto y seleccionar qué 
 Abre una deuda por pagar para registrar el monto y, opcionalmente, una nota y un comprobante de hasta 1 MiB. Como acreedor, entra a esa deuda desde Por cobrar para confirmar la recepción o rechazar indicando motivo. El historial identifica al actor y la fecha local de cada evento. Ante un envío de resultado incierto, revisa el historial actualizado antes de repetirlo.
 
 Pruebas desde appflutter: flutter test --no-pub. Las pruebas de pantalla simulan el servicio; las pruebas de Django utilizan PostgreSQL temporal.
+
+
+## Etapa 7 — Estadísticas financieras
+
+Desde Mis deudas → Estadísticas, selecciona un grupo y el intervalo mensual. El informe abre con los últimos seis meses, incluido el actual. El resumen personal bajo el informe siempre representa los saldos actuales. La API exige token y membresía en el grupo: GET /api/grupos/<id>/estadisticas/?desde=2025-11&hasta=2026-01. Ambos meses son inclusivos y se usa America/Santiago para los límites de día. El mes en curso muestra los datos registrados hasta el momento.
+
+Los gastos positivos se agrupan por fecha de creación. Los pagos se agrupan por fecha de confirmación. Ambas series incluyen los meses sin operaciones. En el desglose individual, adelantado identifica al pagador y asignado identifica al participante de la cuota. Los importes históricos sin pagador o sin reparto se informan por separado; pueden corresponder al mismo gasto y no deben sumarse entre sí.
+
+Las deudas al cierre incluyen obligaciones anteriores al inicio del intervalo y deducen únicamente los abonos confirmados antes del fin. Se excluyen cuotas propias y en cero. Los períodos se reconstruyen desde los montos de gasto y cuotas conservados: la aplicación no versiona redistribuciones anteriores al primer pago. Una edición posterior de esos montos puede cambiar la reconstrucción histórica. Los informes no constituyen cierres contables inmutables.
+
+Las pruebas del backend verifican totales, pagos posteriores al cierre, datos legados, meses vacíos y acceso. La prueba Flutter verifica la presentación de ambas series y el cambio de grupo con un servicio simulado. No se requieren migraciones.
