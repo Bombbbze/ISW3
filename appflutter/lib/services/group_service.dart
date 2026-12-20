@@ -1,9 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'api_service.dart';
 
-class GroupService {  
-
+class GroupService {
   static Future<int?> crearGrupo(String nombre, double ingreso) async {
     final url = Uri.parse("${ApiService.baseUrl}/crear-grupo/");
     if (ApiService.token == null) return null;
@@ -13,26 +13,21 @@ class GroupService {
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Token ${ApiService.token}"
+          "Authorization": "Token ${ApiService.token}",
         },
-        body: jsonEncode({
-          "nombre": nombre,
-          "ingreso_personal": ingreso,
-        }),
+        body: jsonEncode({"nombre": nombre, "ingreso_personal": ingreso}),
       );
-
-      print("Crear grupo response: ${response.statusCode} - ${response.body}");
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
         return data['id'];
-      } else {
-        print("Error al crear grupo: ${response.body}");
-      }
+      } else {}
 
       return null;
     } catch (e) {
-      print("Excepción al crear grupo: $e");
+      if (kDebugMode) {
+        debugPrint("Excepción al crear grupo: $e");
+      }
       return null;
     }
   }
@@ -46,18 +41,24 @@ class GroupService {
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Token ${ApiService.token}"
+          "Authorization": "Token ${ApiService.token}",
         },
       );
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
       } else {
-        print("Error al obtener detalle del grupo: ${response.statusCode}");
+        if (kDebugMode) {
+          debugPrint(
+            "Error al obtener detalle del grupo: ${response.statusCode}",
+          );
+        }
         return null;
       }
     } catch (e) {
-      print("Excepción al obtener detalle grupo: $e");
+      if (kDebugMode) {
+        debugPrint("Excepción al obtener detalle grupo: $e");
+      }
       return null;
     }
   }
@@ -67,7 +68,9 @@ class GroupService {
     required String username,
     required double ingreso,
   }) async {
-    final url = Uri.parse("${ApiService.baseUrl}/grupos/$grupoId/agregar-integrante/");
+    final url = Uri.parse(
+      "${ApiService.baseUrl}/grupos/$grupoId/agregar-integrante/",
+    );
     if (ApiService.token == null) return null;
 
     try {
@@ -75,12 +78,9 @@ class GroupService {
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Token ${ApiService.token}"
+          "Authorization": "Token ${ApiService.token}",
         },
-        body: jsonEncode({
-          "username": username,
-          "ingreso_personal": ingreso,
-        }),
+        body: jsonEncode({"username": username, "ingreso_personal": ingreso}),
       );
 
       if (response.statusCode == 201) {
@@ -90,7 +90,9 @@ class GroupService {
         return data['error'] ?? 'Error desconocido';
       }
     } catch (e) {
-      print("Error al agregar integrante: $e");
+      if (kDebugMode) {
+        debugPrint("Error al agregar integrante: $e");
+      }
       return 'Error de red';
     }
   }
@@ -99,7 +101,9 @@ class GroupService {
     required int grupoId,
     required String username,
   }) async {
-    final url = Uri.parse("${ApiService.baseUrl}/grupos/$grupoId/eliminar-integrante/");
+    final url = Uri.parse(
+      "${ApiService.baseUrl}/grupos/$grupoId/eliminar-integrante/",
+    );
     if (ApiService.token == null) return null;
 
     try {
@@ -107,11 +111,9 @@ class GroupService {
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Token ${ApiService.token}"
+          "Authorization": "Token ${ApiService.token}",
         },
-        body: jsonEncode({
-          "username": username,
-        }),
+        body: jsonEncode({"username": username}),
       );
 
       if (response.statusCode == 200) {
@@ -121,13 +123,17 @@ class GroupService {
         return data['error'] ?? 'Error desconocido';
       }
     } catch (e) {
-      print("Error al eliminar integrante: $e");
+      if (kDebugMode) {
+        debugPrint("Error al eliminar integrante: $e");
+      }
       return 'Error de red';
     }
   }
 
-    static Future<String?> eliminarGrupo(int grupoId) async {
-    final url = Uri.parse("${ApiService.baseUrl}/grupos/$grupoId/eliminar-grupo/");
+  static Future<String?> eliminarGrupo(int grupoId) async {
+    final url = Uri.parse(
+      "${ApiService.baseUrl}/grupos/$grupoId/eliminar-grupo/",
+    );
     if (ApiService.token == null) return 'Sesión no válida';
 
     try {
@@ -135,7 +141,7 @@ class GroupService {
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Token ${ApiService.token}"
+          "Authorization": "Token ${ApiService.token}",
         },
       );
 
@@ -143,7 +149,9 @@ class GroupService {
       final data = jsonDecode(response.body);
       return data['error'] ?? 'Error desconocido';
     } catch (e) {
-      print("Error al eliminar grupo: $e");
+      if (kDebugMode) {
+        debugPrint("Error al eliminar grupo: $e");
+      }
       return 'Error de red';
     }
   }
@@ -157,7 +165,7 @@ class GroupService {
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Token ${ApiService.token}"
+          "Authorization": "Token ${ApiService.token}",
         },
       );
 
@@ -165,7 +173,9 @@ class GroupService {
       final data = jsonDecode(response.body);
       return data['error'] ?? 'Error desconocido';
     } catch (e) {
-      print("Error al salir del grupo: $e");
+      if (kDebugMode) {
+        debugPrint("Error al salir del grupo: $e");
+      }
       return 'Error de red';
     }
   }
@@ -183,7 +193,7 @@ class GroupService {
         url,
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Token ${ApiService.token}"
+          "Authorization": "Token ${ApiService.token}",
         },
         body: jsonEncode({
           "reportado_username": username,
@@ -198,7 +208,9 @@ class GroupService {
         return data['error'] ?? 'Error al reportar';
       }
     } catch (e) {
-      print("Error al reportar integrante: $e");
+      if (kDebugMode) {
+        debugPrint("Error al reportar integrante: $e");
+      }
       return 'Error de red';
     }
   }
