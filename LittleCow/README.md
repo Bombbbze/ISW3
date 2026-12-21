@@ -66,3 +66,14 @@ Solo el acreedor puede enviar POST /api/pagos/<id>/confirmar/ o POST /api/pagos/
 Las consultas de deudas devuelven saldo, disponible y estado. El saldo resta los confirmados; el disponible descuenta además los pendientes. Un rechazo libera la reserva. Los estados de deuda son pendiente, parcialmente_pagada y saldada. Cada operación bloquea primero el grupo para coordinarse con las ediciones y salidas, después la cuota para recalcular importes. El evento y el cambio se confirman en la misma transacción. El sistema registra acuerdos entre usuarios y no mueve dinero.
 
 Para reproducir las pruebas, ejecutar docker compose exec api python manage.py test lc_api desde la raíz de la copia. La prueba concurrente abre conexiones independientes a PostgreSQL para intentar registrar dos pagos y confirmar dos veces el mismo.
+
+
+## Etapa 6 — Flutter
+
+Con Docker activo, desde appflutter ejecuta flutter run -d chrome --web-port 5173. El perfil Docker permite los orígenes locales en ese puerto. En Android usa el reenvío de puerto documentado arriba.
+
+Desde el detalle de un grupo, el jefe puede usar Crear gasto y seleccionar qué integrante adelantó el dinero. Desde Inicio → Mis deudas, filtra por grupo y abre Por pagar, Por cobrar o Estadísticas. El saldo y el disponible vienen del backend. Las estadísticas personales suman el saldo por rol y cuentan las deudas por estado dentro del filtro activo.
+
+Abre una deuda por pagar para registrar el monto y, opcionalmente, una nota y un comprobante de hasta 1 MiB. Como acreedor, entra a esa deuda desde Por cobrar para confirmar la recepción o rechazar indicando motivo. El historial identifica al actor y la fecha local de cada evento. Ante un envío de resultado incierto, revisa el historial actualizado antes de repetirlo.
+
+Pruebas desde appflutter: flutter test --no-pub. Las pruebas de pantalla simulan el servicio; las pruebas de Django utilizan PostgreSQL temporal.

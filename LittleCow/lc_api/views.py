@@ -222,6 +222,7 @@ def detalle_grupo(request, grupo_id):
             } if gasto else None,
             "integrantes": [
                 {
+                    "id": i.usuario_id,
                     "username": i.usuario.username,
                     "ingreso_personal": float(i.ingreso_personal),
                     "porcentaje": float(i.porcentaje),

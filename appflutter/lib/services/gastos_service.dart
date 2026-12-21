@@ -69,6 +69,7 @@ class GastosService {
 
   static Future<bool> crearGastoPersonalizado({
     required double monto,
+    required int pagador,
     required String metodo,
     required int grupoId,
     Map<String, double>? porcentajes,
@@ -80,6 +81,7 @@ class GastosService {
       "monto_total": monto,
       "metodo_distribucion": metodo,
       "grupo": grupoId,
+      "pagador": pagador,
     };
 
     if (metodo == 'PERSONALIZADO' && porcentajes != null) {

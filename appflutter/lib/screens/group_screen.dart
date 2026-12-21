@@ -1,5 +1,6 @@
 import 'package:appflutter/services/gastos_service.dart';
 import 'package:flutter/material.dart';
+import 'create_shared_expense_screen.dart';
 import '../little_cow_theme.dart';
 import '../services/group_service.dart';
 
@@ -238,6 +239,23 @@ class _GrupoDetalleScreenState extends State<GrupoDetalleScreen> {
       appBar: AppBar(
         title: Text("Grupo: ${_detalle!['nombre']}"),
         actions: [
+          if (esJefe)
+            IconButton(
+              tooltip: 'Crear gasto',
+              icon: const Icon(Icons.add_card),
+              onPressed: () async {
+                final creado = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CrearGastoScreen(
+                      grupoId: widget.grupo['id'],
+                      integrantes: List<Map<String, dynamic>>.from(integrantes),
+                    ),
+                  ),
+                );
+                if (creado == true && mounted) await _cargarDetalle();
+              },
+            ),
           if (esJefe)
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.red),

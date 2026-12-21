@@ -21,6 +21,8 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
   final _montoController = TextEditingController();
   String _metodo = 'EQUITATIVO';
   String? _mensaje;
+  int? _pagador;
+  bool _enviando = false;
 
   final Map<String, double> _porcentajes = {};
 
@@ -52,7 +54,14 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
       }
     }
 
+    if (_enviando) return;
+    if (_pagador == null) {
+      setState(() => _mensaje = 'Selecciona quién adelantó el dinero');
+      return;
+    }
+    setState(() => _enviando = true);
     final exito = await GastosService.crearGastoPersonalizado(
+      pagador: _pagador!,
       monto: monto,
       metodo: _metodo,
       grupoId: widget.grupoId,
@@ -63,7 +72,10 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
     if (exito) {
       Navigator.pop(context, true);
     } else {
-      setState(() => _mensaje = "Error al crear gasto");
+      setState(() {
+        _enviando = false;
+        _mensaje = "Error al crear gasto";
+      });
     }
   }
 
@@ -91,6 +103,20 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                decoration: const InputDecoration(
+                  labelText: 'Quién adelantó el dinero',
+                ),
+                items: [
+                  for (final i in widget.integrantes)
+                    if (i['id'] is int)
+                      DropdownMenuItem(
+                        value: i['id'] as int,
+                        child: Text(i['username']),
+                      ),
+                ],
+                onChanged: (v) => setState(() => _pagador = v),
+              ),
               DropdownButtonFormField<String>(
                 initialValue: _metodo,
                 items: const [
@@ -150,7 +176,7 @@ class _CrearGastoScreenState extends State<CrearGastoScreen> {
 
               const SizedBox(height: 20),
               ElevatedButton(
-                onPressed: _crearGasto,
+                onPressed: _enviando ? null : _crearGasto,
                 child: const Text("Crear"),
               ),
               if (_mensaje != null)
