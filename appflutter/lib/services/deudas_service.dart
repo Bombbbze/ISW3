@@ -73,6 +73,8 @@ class DeudasService {
 
   Future<List<Fila>> deudas() async =>
       List<Fila>.from(await _solicitar('deudas/'));
+  Future<Fila> estadisticas(int grupo, String desde, String hasta) async =>
+      await _solicitar('grupos/$grupo/estadisticas/?desde=$desde&hasta=$hasta');
   Future<Fila> detalle(int id) async => await _solicitar('deudas/$id/');
   Future<List<Fila>> pagos(int id) async =>
       List<Fila>.from(await _solicitar('deudas/$id/pagos/'));

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import '../little_cow_theme.dart';
 import '../services/deudas_service.dart';
+import 'estadisticas_grupo.dart';
 
 String estado(dynamic valor) => switch (valor) {
   'pendiente' => 'Pendiente',
@@ -88,6 +89,12 @@ class _DeudasState extends State<DeudasScreen> {
                 ),
             ],
           ),
+          if (vista == 'Estadísticas' && grupo != 0)
+            EstadisticasGrupo(grupo: grupo, api: widget.api)
+          else if (vista == 'Estadísticas')
+            const Text(
+              'Selecciona un grupo para ver sus estadísticas por período.',
+            ),
           FutureBuilder<List<Fila>>(
             future: carga,
             builder: (context, s) {
