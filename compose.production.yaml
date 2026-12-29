@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      DJANGO_SETTINGS_MODULE: LittlecowApi.settings_production
+      PUBLIC_HOST: ${PUBLIC_HOST:?Configura el dominio de la API}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Configura el origen HTTPS del frontend}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,urllib.request; urllib.request.urlopen(urllib.request.Request('http://localhost:8000/admin/login/', headers={'Host':os.environ['PUBLIC_HOST'],'X-Forwarded-Proto':'https'}),timeout=3)"]
+  db:
+    restart: unless-stopped

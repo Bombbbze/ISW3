@@ -1,7 +1,8 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  static const String baseUrl = "http://127.0.0.1:8000/api";
+  static const String baseUrl = String.fromEnvironment(
+    'API_URL', defaultValue: 'http://127.0.0.1:8000/api');
   static String? _authToken;
 
   static Future<void> init() async {
