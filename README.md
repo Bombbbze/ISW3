@@ -108,26 +108,4 @@ docker compose cp db:/tmp/littlecow.dump ./littlecow.dump
 ```
 Probar la restauración en una base aislada. Un volumen persistente no sustituye un respaldo.
 
-## 4. Preparar la entrega del profesor
-Presentación: **7 de enero de 2027, 25 minutos**. Completar nombres de integrantes en el informe y las diapositivas.
 
-| Tema | Contenido preparado / acción del grupo |
-|---|---|
-| Justificación y cliente | Reducir cálculos manuales y dar trazabilidad a gastos entre estudiantes, hogares o grupos pequeños. Validar esta propuesta con el cliente real. |
-| Reformulaciones | Evolución a contenedores, cuotas, pagos e historial. Incorporar las observaciones reales del avance y explicar la respuesta a cada una. |
-| Arquitectura | Mostrar los diagramas, servicios, hardware de referencia y cambios respecto al prototipo manual. Flutter se ejecuta fuera de Docker. |
-| Metodología Git | Mostrar ramas, commits y PR reales con `git log --graph --oneline --all`; contrastar con la metodología comprometida al inicio. |
-| Presupuesto | Validar los supuestos de la tabla siguiente y explicar el costo de operar contenedores. |
-| Prototipo y pruebas | Ejecutar el escenario de la sección 2 y mostrar resultados actuales. |
-| Informe e IA | Revisar esta declaración, incluir prompts y enviar el informe antes de la presentación. |
-
-Presupuesto de planificación en CLP, **supuestos sin cotización ni gasto ejecutado**: inicio $260.000 (24 horas a $10.000 + $20.000 de reserva). Mensual: servidor $20.000, respaldos $5.000, dominio $1.250 y mantención $40.000; con 20% de contingencia, $79.500/mes. Primer año $1.214.000. Excluye impuestos, equipos y desarrollo previo. Validar con proveedores antes de contratar. Docker agrega preparación y operación; no hay ahorro medido frente al prototipo.
-
-Distribución del tiempo: problema y cliente 3 min, reformulaciones 3 min, arquitectura y presupuesto 4 min, Git 4 min, Docker 3 min, demostración 6 min y pruebas/IA/cierre 2 min. Todos los integrantes deben poder explicar los puntos individualmente.
-
-### Uso de IA en este trabajo
-Borrador para revisión del grupo. Herramienta: Codex en ChatGPT; modelo informado para esta sesión: GPT-6.1-sol. Las versiones de interacciones anteriores no son verificables aquí.
-
-Prompts representativos: “puedes hacer que el proyecto use eso?” (guía de capas), “cumple todas las cosas faltantes porfavor” y “solo quiero que haya un read me en el proyecto…”. Se incorporaron código, configuración y texto generados; este README fue condensado por IA a partir de la documentación previa. Las orientaciones de integración se usaron como insumo para ejecutar comandos.
-
-Verificación: contraste con la pauta del profesor, código e historial Git, documentación oficial de Django, construcción Docker, pruebas y comprobaciones descritas arriba. Partes asistidas por IA: configuración de despliegue, instrucciones, arquitectura, presupuesto por supuestos y guion. Antes de entregar, el grupo debe declarar qué textos copió, modificó o usó como insumo, agregar otras interacciones relevantes y comprobar los resultados. Los nombres, comentarios del profesor y validaciones del cliente todavía requieren información real.
